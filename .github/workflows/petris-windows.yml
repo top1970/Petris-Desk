@@ -162,7 +162,7 @@ jobs:
         # subosito only ships an x64 Windows SDK (Flutter's release manifest lists x64 only),
         # so it installs x64 on both arches. The arm64 runner re-bootstraps Dart to arm64 in
         # the next step.
-        uses: subosito/flutter-action@2783a3f08e1baf891508463f8c6653c258246225  # v2.12.0; https://github.com/subosito/flutter-action/issues/277
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
         with:
           channel: "stable"
           flutter-version: ${{ matrix.job.arch == 'aarch64' && env.FLUTTER_WINDOWS_ARM_VERSION || env.FLUTTER_VERSION }}
@@ -206,11 +206,16 @@ jobs:
       - name: Replace engine with rustdesk custom flutter engine
         if: ${{ matrix.job.arch == 'x86_64' }}
         run: |
+          $ErrorActionPreference = "Stop"
+          $flutterRoot = "${{ steps.flutter.outputs.CACHE-PATH }}"
+          if (-not (Test-Path "$flutterRoot\bin\flutter.bat")) { throw "Flutter SDK missing: $flutterRoot" }
           flutter doctor -v
           flutter precache --windows
           Invoke-WebRequest -Uri https://github.com/rustdesk/engine/releases/download/main/windows-x64-release.zip -OutFile windows-x64-release.zip
           Expand-Archive -Path windows-x64-release.zip -DestinationPath windows-x64-release
-          mv -Force windows-x64-release/*  C:/hostedtoolcache/windows/flutter/stable-${{ env.FLUTTER_VERSION }}-x64/bin/cache/artifacts/engine/windows-x64-release/
+          $engine = Join-Path $flutterRoot 'bin/cache/artifacts/engine/windows-x64-release'
+          if (-not (Test-Path $engine)) { throw "Flutter engine missing: $engine" }
+          Move-Item -Force windows-x64-release/* -Destination $engine
 
       - name: Patch flutter
         # x64 stays on Flutter 3.24.5, which needs the dropdown filter patch.
@@ -417,4 +422,5 @@ jobs:
           path: dist-petris/
           if-no-files-found: error
           retention-days: 7
+
 
